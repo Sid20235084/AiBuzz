@@ -1,7 +1,7 @@
 # AIBUZZ · Multi-Agent AI Research Newsletter
 
 > **Live App:** [https://aibuzz.streamlit.app/](https://aibuzz.streamlit.app/)  
-> **AI Build Sessions:** Export your build chat logs into [`/ai-sessions`](./ai-sessions) before submission.
+> **AI Build Sessions:** [`/ai-sessions`](./ai-sessions) (full redacted session history — [Session 02: Build & Hardening](./ai-sessions/02-antigravity-build-session.md), [Session 03: Consistency Audit & Roadmap](./ai-sessions/03-antigravity-consistency-audit-session.md))
 
 A multi-agent system that fetches, reads in parallel, summarizes with structured Pydantic validation, critiques in an iterative rewrite loop, and evaluates the latest AI/ML research papers from arXiv.
 
@@ -27,17 +27,16 @@ A multi-agent system that fetches, reads in parallel, summarizes with structured
 └────────────────────────────────────┬────────────────────────────────────┘
                                      ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
-│  3. Writer ⇄ 4. Critic Iterative Loop (Pydantic Structured Output)      │
+│  3. Writer ⇄ 4. Faithfulness + Critic Loop (Pydantic Structured Output) │
 │     Writer generates NewsletterReport JSON                              │
-│     Critic scores (1–10); if score < threshold, sends feedback back     │
-│     to Writer (up to max_iterations = 2–3)                              │
+│     check_faithfulness() verifies numbers; Critic scores (1–10)         │
+│     If ungrounded numbers or score < threshold → rewrite (max 2–3)      │
 └────────────────────────────────────┬────────────────────────────────────┘
                                      ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
-│  5. Automated Evals + SQLite Archive                                    │
-│     • Deterministic Faithfulness Check (verifies numbers vs source)     │
+│  5. Final Judge Eval + SQLite Archive                                   │
 │     • LLM-as-Judge Rubric (Clarity, Grounding, Depth, Actionability)    │
-│     • Persists past newsletters & eval scores in SQLite                 │
+│     • Persists past newsletters, loop scores & evals in SQLite          │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -57,26 +56,30 @@ A multi-agent system that fetches, reads in parallel, summarizes with structured
 
 ---
 
-## Security: Prompt Injection & XSS Defenses
+## Security: Prompt Injection & UI Escaping
 
 Scraping arbitrary HTML from arXiv `/html/` pages and feeding it to an LLM introduces indirect prompt-injection risk:
-- **HTML & Script Stripping:** `tools.py` removes `<script>`, `<style>`, `<nav>`, `<footer>`, `<noscript>`, `<iframe>`, `<svg>`, and HTML comments before text extraction.
-- **Control & Instruction Filtering:** `sanitize_untrusted_text()` filters common injection markers (`ignore previous instructions`, `<system>`, control chars) and truncates per-paper text to 4,000 characters.
-- **Data Delimiters & System Guardrail:** `agents.py` wraps paper text inside `<<<UNTRUSTED_PAPER_CONTENT_START>>> ... <<<UNTRUSTED_PAPER_CONTENT_END>>>` and instructs the Writer to treat it strictly as untrusted data.
-- **UI Escaping:** `app.py` escapes dynamic text with `html.escape()` before rendering inside HTML containers.
+- **HTML & Script Stripping:** `tools.py` removes `<script>`, `<style>`, `<nav>`, `<footer>`, `<header>`, `<noscript>`, `<iframe>`, `<svg>`, and HTML comments before text extraction.
+- **Control & Delimiter Filtering:** `sanitize_untrusted_text()` filters common injection phrases (`ignore previous instructions`, `<system>`), strips spoofable delimiter markers (`<<<...>>>`, `UNTRUSTED_PAPER_CONTENT_START/END`), and truncates per-paper text to 4,000 characters.
+- **Data Delimiters & System Guardrail:** `tools.py` wraps all external paper metadata (`Title`, `Authors`, `Abstract`, and scraped HTML text) inside `<<<UNTRUSTED_PAPER_CONTENT_START>>> ... <<<UNTRUSTED_PAPER_CONTENT_END>>>`, and Writer/Critic/Judge prompts instruct the model to treat that block strictly as untrusted data.
+- **UI HTML Escaping:** `app.py` escapes dynamic text in custom `unsafe_allow_html=True` containers (`render_step_card`, provider badge) with `html.escape()`, while paper source headings and the generated newsletter body render via standard `st.markdown()`.
 
 ---
 
 ## Evals & Quality Verification
 
-Every run logs two automated evaluations:
-1. **Deterministic Faithfulness (`evals.py`):** Extracts numeric claims (accuracies, speedups, counts) from each paper's `Results` field and verifies they appear in that paper's abstract or scraped HTML.
-2. **LLM-as-Judge Rubric:** Scores `Clarity`, `Accuracy/Grounding`, `Technical Depth`, and `Actionability` (1–5 each) plus `Overall` (1–10).
+Every run executes two automated evaluations:
+1. **Per-Iteration Deterministic Faithfulness (`evals.py`, `pipeline.py`):** Runs inside each Writer–Critic loop iteration, extracts numeric claims from each paper's `Results` field, and checks them against that paper's abstract and scraped HTML. Any `ungrounded_claims` trigger a rewrite pass alongside Critic feedback.
+2. **Final LLM-as-Judge Rubric (`evals.py`):** Runs once on the final accepted draft, scoring `Clarity`, `Accuracy/Grounding`, `Technical Depth`, and `Actionability` (1–5 each) plus `Overall` (1–10).
 
-| Version | Reader Coverage | Output Format | Quality Gate | Faithfulness Check |
+### Measured Comparison (3 arXiv Papers: `2612.15491v1`, `2612.15488v1`, `2612.15487v1` via `gemini-3.5-flash-lite`)
+
+| Pipeline Mode | Full HTML Scraped | Loop Passes | Faithfulness | LLM Judge Overall (Clarity / Grounding / Depth / Actionability) |
 |---|---|---|---|---|
-| **v1 (Baseline)** | 1 URL scraped (truncated at 800 chars), 4 abstract-only | Unvalidated raw text | Single-pass Critic (no rewrite) | None |
-| **v2 (Current)** | All N papers in parallel (`ThreadPoolExecutor`) + SQLite cache | Pydantic-validated JSON + MD/HTML export | Iterative Writer ⇄ Critic loop (max 2–3 passes) | Automated numeric grounding + LLM-as-Judge |
+| **v1-style Reader** (1 paper scraped, 2 abstract-only, single-pass) | 1 / 3 | 1 (no Critic gate) | 1.00 (1/1 numbers) | 9.2 / 10 (5 / 5 / 5 / 4) |
+| **v2 Pipeline** (parallel `ThreadPoolExecutor` + Critic & Faithfulness gate) | 3 / 3 | 1 (Critic 9/10 ≥ 9) | 1.00 (1/1 numbers) | 9.0 / 10 (5 / 5 / 4 / 4) |
+
+*Scope note: Both runs used the v2 Pydantic Writer prompt and `gemini-3.5-flash-lite` on the same 3 papers (`cs.AI`/`cs.LG`), isolating the effect of parallel full-HTML reading + Critic/faithfulness gating. On papers with few numeric claims in abstracts, v2's primary measurable gain is 3× full-HTML source coverage (`3/3` vs `1/3`) and automated Critic/faithfulness gating inside the loop.*
 
 ---
 
@@ -90,7 +93,10 @@ Every run logs two automated evaluations:
 ├── schemas.py                 # Pydantic models + Markdown/HTML renderers
 ├── evals.py                   # Faithfulness checker + LLM-as-judge evaluator
 ├── storage.py                 # SQLite cache (arxiv_id) + newsletter/eval archive
-├── tests/test_aibuzz.py       # Unit tests (arXiv parsing, sanitization, loop, evals)
+├── tests/test_aibuzz.py       # 17 offline mocked unit tests (parsing, sanitization, loop, failover, evals)
+├── ai-sessions/               # Redacted AI build & consistency-audit session transcripts
+├── plan.md                    # Project plan, architecture trade-offs & Section 6 fixes/outcomes
+├── agent.md                   # Single source of truth for coding agents & evaluators
 ├── Dockerfile                 # Containerized Streamlit app
 ├── .github/workflows/ci.yml   # GitHub Actions pytest workflow
 ├── .env.example               # Multi-provider environment template

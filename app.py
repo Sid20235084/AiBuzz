@@ -210,6 +210,11 @@ with st.sidebar:
         index=default_idx,
         help="Configured via LLM_PROVIDER env var; switch here if API keys are set.",
     )
+    custom_api_key = st.text_input(
+        "API Key Override (optional)",
+        type="password",
+        help="Leave blank to use server/.env Secrets; only needed if overriding the selected cloud key.",
+    )
     score_threshold = st.slider("Critic Quality Gate (1–10)", min_value=5, max_value=10, value=8)
     max_iterations = st.slider("Max Critic Rewrite Loops", min_value=1, max_value=3, value=2)
     use_cache = st.checkbox("Use SQLite paper cache (24h TTL)", value=True)
@@ -323,6 +328,7 @@ if run_btn:
                     score_threshold=score_threshold,
                     max_iterations=max_iterations,
                     use_cache=use_cache,
+                    api_key=custom_api_key or None,
                     on_progress=on_progress,
                 )
                 st.session_state.last_output = output
@@ -411,12 +417,13 @@ if out:
             st.success("All quantitative claims in Results matched source text.")
         st.markdown("</div>", unsafe_allow_html=True)
 
-    # Raw Paper Sources (HTML-escaped for safety)
+    # Raw Paper Sources (standard st.markdown prevents raw HTML execution without double-escaping)
     if out.get("papers"):
         with st.expander("🔍 Source Papers & Scraping Mode", expanded=False):
             for idx, p in enumerate(out["papers"], start=1):
+                cache_tag = " · cached" if p.get("from_cache") else ""
                 st.markdown(
-                    f"**{idx}. {html.escape(p['title'])}** (`{html.escape(p['arxiv_id'])}` · source: `{html.escape(p['content_source'])}`)"
+                    f"**{idx}. {p['title']}** (`{p['arxiv_id']}` · source: `{p['content_source']}`{cache_tag})"
                 )
                 st.text(p["scraped_content"][:800])
 

@@ -19,7 +19,7 @@ Use this file as the canonical reference for coding agents, contributors, and ev
 | `schemas.py` | Pydantic models (`PaperMetadata`, `PaperSummary`, `NewsletterReport`, `CriticReview`, `FaithfulnessReport`, `JudgeEvalResult`) + Markdown/HTML renderers. |
 | `evals.py` | `check_faithfulness()` (regex number grounding vs source text) and `evaluate_with_judge()` (4-dimension rubric). |
 | `storage.py` | SQLite persistence (`paper_cache` keyed by `arxiv_id`, 24h TTL; `newsletter_runs` archive). |
-| `tests/test_aibuzz.py` | 11 offline mocked unit tests covering parsing, sanitization, fallback, Pydantic validation, faithfulness, cache, provider config, and Critic loop. |
+| `tests/test_aibuzz.py` | 17 offline mocked unit tests covering parsing, prompt/tool delimiting, sanitization, fallback, SQLite caching, Pydantic validation, metadata enforcement, faithfulness, provider config/failover, and Critic/faithfulness rewrite loops. |
 | `Dockerfile`, `.github/workflows/ci.yml` | Container image (port `8501`) and GitHub Actions `pytest` workflow. |
 
 ---
@@ -30,10 +30,10 @@ Use this file as the canonical reference for coding agents, contributors, and ev
 
 1. **Search (`search`):** Calls `fetch_arxiv_papers(categories, keyword, max_results)`. Raises `ValueError` if empty so the UI shows an actionable message.
 2. **Parallel Reader (`reader`):** Calls `read_papers_parallel()` (`max_workers <= 5`). Checks `paper_cache` first; scrapes `html_url` with fallback to `abstract` on 404/timeout.
-3. **Writer (`writer`):** Calls `generate_newsletter()` -> returns validated `NewsletterReport`. Must preserve each paper's `arxiv_id`, `title`, `authors`, `html_link`, and `pdf_link`.
-4. **Critic Loop (`critic`):** Calls `critique_newsletter()` -> returns `CriticReview(score=1..10)`.
-   - **Stopping Condition:** Stops if `review.score >= score_threshold` OR `iteration == max_iterations` (clamped `1..3`). Otherwise passes `CriticReview` + `previous_draft` back to `generate_newsletter()`.
-5. **Evals & Archive (`evals`):** Runs `run_evals()` -> (`FaithfulnessReport`, `JudgeEvalResult`), then persists the run via `save_newsletter_run()`.
+3. **Writer (`writer`):** Calls `generate_newsletter()` -> returns validated `NewsletterReport`. `preserve_paper_metadata()` deterministically enforces each paper's `arxiv_id`, `title`, `authors`, `html_link`, and `pdf_link`.
+4. **Faithfulness + Critic Loop (`critic`):** Inside each iteration, `check_faithfulness()` verifies numeric claims in `Results` against full `abstract + scraped_content` and `critique_newsletter()` scores the draft (`1..10`) against titles, truncated abstracts (`600` chars), and scraped excerpts (`1200` chars).
+   - **Stopping Condition:** Stops only if `review.score >= score_threshold` AND `not faithfulness.ungrounded_claims`, OR when `iteration == max_iterations` (clamped `1..3`). Otherwise passes `CriticReview` + `ungrounded_claims` + `previous_draft` back to `generate_newsletter()`.
+5. **Final Judge Eval & Archive (`evals`):** Runs `evaluate_with_judge()` once on the final draft (against titles, truncated abstracts `500` chars, scraped excerpts `1000` chars, and the faithfulness summary), then persists the run via `save_newsletter_run()`. (LLM calls automatically fail over via `_invoke_with_failover()` if another configured provider has credentials.)
 
 ---
 
@@ -51,8 +51,8 @@ Use this file as the canonical reference for coding agents, contributors, and ev
 
 ## 4. Security & Grounding Rules
 
-1. **Untrusted Data:** All external text from arXiv or scraped HTML MUST pass through `sanitize_untrusted_text()` and be wrapped in `<<<UNTRUSTED_PAPER_CONTENT_START>>> ... <<<UNTRUSTED_PAPER_CONTENT_END>>>` in prompts.
-2. **UI Safety:** Escape dynamic strings with `html.escape()` before passing into `st.markdown(..., unsafe_allow_html=True)`.
+1. **Untrusted Data:** In both the active pipeline (`format_papers_for_prompt()`, `format_source_summaries_for_prompt()`) and legacy `@tool` wrappers (`scrape_url()`, `fetch_latest_ai_papers()`) in `tools.py`, all external text from arXiv or scraped HTML (titles, authors, abstracts, and scraped body text) MUST pass through `sanitize_untrusted_text()` (which strips injection markers and spoofed `<<<...>>>` delimiters) and be wrapped in `<<<UNTRUSTED_PAPER_CONTENT_START>>> ... <<<UNTRUSTED_PAPER_CONTENT_END>>>`.
+2. **UI Safety:** Escape dynamic strings with `html.escape()` in custom HTML blocks in `app.py`.
 3. **Numerical Grounding:** Do not invent numbers in `PaperSummary.results`; `check_faithfulness()` flags any numeric token absent from the paper's `abstract + scraped_content`.
 4. **SQLite Connections:** Always open SQLite connections via `_connect()` in `storage.py` (`contextlib.closing`) and explicitly call `conn.commit()` on writes.
 

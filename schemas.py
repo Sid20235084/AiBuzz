@@ -19,7 +19,8 @@ class PaperMetadata(BaseModel):
     published: str = ""
     abstract: str
     scraped_content: str = ""
-    content_source: str = "abstract"  # "html" or "abstract"
+    content_source: str = "abstract"  # "html", "abstract_page", or "abstract"
+    from_cache: bool = False
 
 
 class PaperSummary(BaseModel):

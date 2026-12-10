@@ -27,6 +27,9 @@ _INJECTION_PATTERNS = [
     re.compile(r"disregard\s+(all\s+)?(previous|above|prior)\s+instructions?", re.IGNORECASE),
     re.compile(r"you\s+are\s+now\s+(in\s+)?developer\s+mode", re.IGNORECASE),
     re.compile(r"<\s*/?\s*(system|assistant|user|instruction)\s*>", re.IGNORECASE),
+    re.compile(r"<<<\s*UNTRUSTED_PAPER_CONTENT_(START|END)\s*>>>", re.IGNORECASE),
+    re.compile(r"UNTRUSTED_PAPER_CONTENT_(START|END)", re.IGNORECASE),
+    re.compile(r"<<<|>>>"),
 ]
 
 
@@ -185,7 +188,8 @@ def scrape_paper_content(
             return paper.model_copy(
                 update={
                     "scraped_content": cached["scraped_content"],
-                    "content_source": cached.get("content_source", "cache"),
+                    "content_source": cached.get("content_source", "abstract"),
+                    "from_cache": True,
                 }
             )
 
@@ -255,23 +259,50 @@ def format_papers_for_prompt(papers: Sequence[PaperMetadata]) -> str:
     """Format fetched and scraped papers into delimited untrusted-data blocks for the Writer."""
     blocks = []
     for idx, p in enumerate(papers, start=1):
-        authors_str = ", ".join(p.authors) if p.authors else "Unknown Authors"
+        safe_title = sanitize_untrusted_text(p.title, max_chars=300)
+        safe_authors = sanitize_untrusted_text(", ".join(p.authors) if p.authors else "Unknown Authors", max_chars=500)
+        safe_abstract = sanitize_untrusted_text(p.abstract, max_chars=2500)
+        safe_scraped = sanitize_untrusted_text(p.scraped_content, max_chars=4000)
         blocks.append(
             f"[PAPER {idx}]\n"
             f"arXiv ID: {p.arxiv_id}\n"
-            f"Title: {p.title}\n"
-            f"Authors: {authors_str}\n"
             f"Published: {p.published}\n"
             f"Abstract Link: {p.abstract_url}\n"
             f"HTML Link: {p.html_url or p.abstract_url}\n"
             f"PDF Link: {p.pdf_url}\n"
             f"Content Source: {p.content_source}\n"
-            f"Abstract: {p.abstract}\n"
             f"<<<UNTRUSTED_PAPER_CONTENT_START>>>\n"
-            f"{p.scraped_content}\n"
+            f"Title: {safe_title}\n"
+            f"Authors: {safe_authors}\n"
+            f"Abstract: {safe_abstract}\n"
+            f"Full/Scraped Text: {safe_scraped}\n"
             f"<<<UNTRUSTED_PAPER_CONTENT_END>>>"
         )
     return "\n\n====\n\n".join(blocks)
+
+
+def format_source_summaries_for_prompt(
+    papers: Sequence[PaperMetadata],
+    abstract_chars: int = 600,
+    scraped_chars: int = 1200,
+) -> str:
+    """Format paper titles, abstracts, and bounded scraped excerpts inside untrusted delimiters."""
+    blocks = []
+    for idx, p in enumerate(papers, start=1):
+        safe_title = sanitize_untrusted_text(p.title, max_chars=300)
+        safe_abstract = sanitize_untrusted_text(p.abstract, max_chars=abstract_chars)
+        excerpt_line = ""
+        if scraped_chars > 0 and p.scraped_content and p.scraped_content != p.abstract:
+            safe_excerpt = sanitize_untrusted_text(p.scraped_content, max_chars=scraped_chars)
+            excerpt_line = f"\nScraped Excerpt: {safe_excerpt}"
+        blocks.append(
+            f"[{idx}] arXiv ID: {p.arxiv_id}\n"
+            f"<<<UNTRUSTED_PAPER_CONTENT_START>>>\n"
+            f"Title: {safe_title}\n"
+            f"Abstract: {safe_abstract}{excerpt_line}\n"
+            f"<<<UNTRUSTED_PAPER_CONTENT_END>>>"
+        )
+    return "\n\n".join(blocks)
 
 
 @tool
@@ -279,7 +310,12 @@ def scrape_url(url: str) -> str:
     """Scrape and return sanitized text content from a given URL for deeper reading."""
     try:
         resp = _request_with_retry(url, timeout=10, max_retries=2)
-        return extract_clean_html_text(resp.text, max_chars=4000)
+        cleaned = extract_clean_html_text(resp.text, max_chars=4000)
+        return (
+            "<<<UNTRUSTED_PAPER_CONTENT_START>>>\n"
+            f"{cleaned}\n"
+            "<<<UNTRUSTED_PAPER_CONTENT_END>>>"
+        )
     except Exception as e:
         return f"Could not scrape URL: {str(e)}"
 
@@ -296,13 +332,18 @@ def fetch_latest_ai_papers(query: str = "cs.AI") -> str:
             return "No papers found matching that query on arXiv."
         out = []
         for p in papers:
+            safe_title = sanitize_untrusted_text(p.title, max_chars=300)
+            safe_authors = sanitize_untrusted_text(", ".join(p.authors), max_chars=500)
+            safe_abstract = sanitize_untrusted_text(p.abstract, max_chars=2500)
             out.append(
-                f"Title: {p.title}\n"
-                f"Authors: {', '.join(p.authors)}\n"
                 f"Link: {p.abstract_url}\n"
                 f"HTML Link: {p.html_url}\n"
                 f"PDF Link: {p.pdf_url}\n"
-                f"Abstract: {p.abstract}\n"
+                f"<<<UNTRUSTED_PAPER_CONTENT_START>>>\n"
+                f"Title: {safe_title}\n"
+                f"Authors: {safe_authors}\n"
+                f"Abstract: {safe_abstract}\n"
+                f"<<<UNTRUSTED_PAPER_CONTENT_END>>>"
             )
         return "\n----\n".join(out)
     except Exception as e:
