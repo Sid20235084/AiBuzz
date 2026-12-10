@@ -1,6 +1,6 @@
 # AIBUZZ · Multi-Agent AI Research Newsletter
 
-> **Live App:** _Add your deployed Streamlit Cloud / Hugging Face Spaces URL here after pushing_  
+> **Live App:** [https://aibuzz.streamlit.app/](https://aibuzz.streamlit.app/)  
 > **AI Build Sessions:** Export your build chat logs into [`/ai-sessions`](./ai-sessions) before submission.
 
 A multi-agent system that fetches, reads in parallel, summarizes with structured Pydantic validation, critiques in an iterative rewrite loop, and evaluates the latest AI/ML research papers from arXiv.
