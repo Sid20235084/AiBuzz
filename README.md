@@ -3,7 +3,31 @@
 > **Live App:** [https://aibuzz.streamlit.app/](https://aibuzz.streamlit.app/)  
 > **AI Build Sessions:** [`/ai-sessions`](./ai-sessions) (full redacted session history — [Session 02: Build & Hardening](./ai-sessions/02-antigravity-build-session.md), [Session 03: Consistency Audit & Roadmap](./ai-sessions/03-antigravity-consistency-audit-session.md))
 
-A multi-agent system that fetches, reads in parallel, summarizes with structured Pydantic validation, critiques in an iterative rewrite loop, and evaluates the latest AI/ML research papers from arXiv.
+A multi-agent system that discovers, reads in parallel, summarizes with structured Pydantic validation, critiques in an iterative self-correction loop, and evaluates the latest AI/ML research papers from arXiv—turning dense preprints into trustworthy, portable briefings you can read on the go.
+
+---
+
+## Why AIBUZZ? (Problem & Motivation)
+
+The AI research landscape moves faster than any individual can keep up with manually. Hundreds of new preprints land on arXiv every week across `cs.AI`, `cs.LG`, `cs.CL`, `cs.CV`, `cs.RO`, and `cs.NE`. **The idea behind building AIBUZZ was to help engineers, researchers, and curious builders stay updated with the fast-moving AI field and new research on the go**—without spending hours opening tabs, skimming full HTML manuscripts, or piecing together what actually matters.
+
+Simply pasting paper abstracts into a single LLM prompt does not solve this reliably:
+- **Shallow coverage:** Abstract-only prompts miss concrete experimental details, caveats, and full-paper context.
+- **Inconsistent output:** Free-form markdown drifts in structure and breaks downstream rendering or exports.
+- **Unverified metrics:** Single-pass LLMs frequently hallucinate or extrapolate benchmark numbers with no verification.
+- **No quality gate:** There is no feedback loop, scoring rubric, or audit trail proving the summary stayed faithful to the source papers.
+
+---
+
+## The Solution & How It Helps
+
+**AIBUZZ** replaces brittle one-shot prompting with a bounded, verifiable multi-agent pipeline designed for fast, reliable reading anywhere:
+
+- **Focused Discovery:** Pick your exact arXiv categories, optional keyword filter (e.g., `reasoning`, `agents`, `RAG`), and paper count (`1–8`) with automatic HTTP retries.
+- **Concurrent Full-Paper Reading + Caching:** Uses `ThreadPoolExecutor` to fetch and sanitize full arXiv `/html/` papers in parallel (falling back to sanitized abstracts when `/html/` is unavailable) and caches results in SQLite (`24h` TTL) so repeat runs are fast.
+- **Scannable, Structured Briefings:** Generates a Pydantic-validated `NewsletterReport` with consistent sections per paper (`TL;DR`, `Why It Matters`, `Key Innovation`, `Results`, `Practical Applications`, `Limitations`, `Verdict`) and programmatically preserved arXiv/PDF links.
+- **Iterative Faithfulness + Critic Gate:** Checks numeric claims in `Results` deterministically against source text (`check_faithfulness()`) and scores drafts (`1–10`) via a Critic (`critique_newsletter()`), looping feedback back to the Writer until quality and grounding thresholds pass.
+- **Built for Reading on the Go:** Exports every run to **Markdown (`.md`)**, **printable HTML (`.html` for quick PDF/mobile reading)**, and **JSON (`.json`)**, while archiving past newsletters and eval scores in SQLite for instant browsing later.
 
 ---
 
@@ -61,7 +85,7 @@ A multi-agent system that fetches, reads in parallel, summarizes with structured
 Scraping arbitrary HTML from arXiv `/html/` pages and feeding it to an LLM introduces indirect prompt-injection risk:
 - **HTML & Script Stripping:** `tools.py` removes `<script>`, `<style>`, `<nav>`, `<footer>`, `<header>`, `<noscript>`, `<iframe>`, `<svg>`, and HTML comments before text extraction.
 - **Control & Delimiter Filtering:** `sanitize_untrusted_text()` filters common injection phrases (`ignore previous instructions`, `<system>`), strips spoofable delimiter markers (`<<<...>>>`, `UNTRUSTED_PAPER_CONTENT_START/END`), and truncates per-paper text to 4,000 characters.
-- **Data Delimiters & System Guardrail:** `tools.py` wraps all external paper metadata (`Title`, `Authors`, `Abstract`, and scraped HTML text) inside `<<<UNTRUSTED_PAPER_CONTENT_START>>> ... <<<UNTRUSTED_PAPER_CONTENT_END>>>`, and Writer/Critic/Judge prompts instruct the model to treat that block strictly as untrusted data.
+- **Data Delimiters & System Guardrail:** `tools.py` wraps all external paper metadata and scraped excerpts (`Title`, `Authors`, `Abstract`, `Full/Scraped Text`) inside `<<<UNTRUSTED_PAPER_CONTENT_START>>> ... <<<UNTRUSTED_PAPER_CONTENT_END>>>` across both the active pipeline formatters and legacy `@tool` wrappers, and Writer/Critic/Judge prompts instruct the model to treat that block strictly as untrusted data.
 - **UI HTML Escaping:** `app.py` escapes dynamic text in custom `unsafe_allow_html=True` containers (`render_step_card`, provider badge) with `html.escape()`, while paper source headings and the generated newsletter body render via standard `st.markdown()`.
 
 ---

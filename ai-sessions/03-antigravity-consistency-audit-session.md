@@ -262,3 +262,138 @@ Updated `/ai-sessions` and aligned the documentation:
 add and update ai sessions..
 
 _Assistant tool calls: `update_focus, run_command, run_command, run_command`_
+
+_Assistant tool calls: `run_command`_
+
+_Assistant tool calls: `write_file, run_command`_
+
+_Assistant tool calls: `read_file`_
+
+_Assistant tool calls: `read_file, run_command`_
+
+_Assistant tool calls: `read_file`_
+
+_Assistant tool calls: `edit_file`_
+
+### Assistant (2026-12-10T11:56:36Z)
+
+Updated **[03-antigravity-consistency-audit-session.md](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/ai-sessions/03-antigravity-consistency-audit-session.md)** from the current conversation's `transcript_full.jsonl` (`03106049-2ef1-4963-8955-68bd5497f353`) through Turn 7; both [ai-sessions/README.md](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/ai-sessions/README.md) and [README.md](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/README.md) already reference it.
+
+### Note on Other Sessions & Repo State
+- **Other brain conversations (e.g., `f7b0dc50-3789-434d-8414-5f2aa8b71f5d` from `2026-12-09`):** Reading another conversation's log directory from this session failed with `PermissionError: [WinError 5] Access is denied`. If that conversation was also for this project and you want it in `/ai-sessions`, ask inside that conversation (or copy its log into the workspace) so it can be exported with any API keys redacted.
+- **Uncommitted changes:** `git status -s` shows 10 modified tracked files (`README.md`, `agent.md`, `agents.py`, `app.py`, `evals.py`, `pipeline.py`, `plan.md`, `schemas.py`, `tests/test_aibuzz.py`, `tools.py`) plus untracked `ai-sessions/` ready to be committed and pushed when you're ready.
+
+---
+
+## Turn 8 — User (2026-12-10T11:58:37Z)
+
+check if it is ready for submission?
+
+_Assistant tool calls: `update_focus, run_command, run_command, run_command`_
+
+### Assistant (2026-12-10T11:58:58Z)
+
+**Almost ready — not ready to submit yet until you commit, push, and verify the live deployment.**
+
+### 1. Must-Fix Blockers Before Submission
+
+1. **Commit & push your local work to GitHub (`origin/main`):**
+   - `git branch -vv` and `git status -s` show `origin/main` is still at `75469da`, while your latest work is **uncommitted locally**:
+     - **10 modified files:** `README.md`, `agent.md`, `agents.py`, `app.py`, `evals.py`, `pipeline.py`, `plan.md`, `schemas.py`, `tests/test_aibuzz.py`, `tools.py`
+     - **Untracked directory:** `ai-sessions/`
+   - Until you commit and push, reviewers on `Sid20235084/AiBuzz` will **not** see `/ai-sessions`, the 6 Section 6 fixes, or the updated docs/tests.
+   - After pushing, confirm [.github/workflows/ci.yml](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/.github/workflows/ci.yml) passes on `main`.
+
+2. **Verify the live app after push ([https://aibuzz.streamlit.app/](https://aibuzz.streamlit.app/)):**
+   - Live network calls and Streamlit Cloud rendering were not tested from this sandbox. Once `main` finishes redeploying on Streamlit Cloud, open the live URL and run one full generation end-to-end to verify Secrets and the updated UI.
+
+---
+
+### 2. What Is Already Ready (Verified Locally)
+
+- **Unit tests:** `python -B -m unittest discover -s tests -v` passed **17/17** offline mocked tests in `0.171s`.
+- **Secret scan:** Scanning all non-`.env` workspace files for Groq (`gsk_`), Google (`AIza` / `AQ.`), and OpenRouter (`sk-or-`) key patterns returned **`Secret hits: []`**; `.env` and `*.db` are ignored in [.gitignore](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/.gitignore).
+- **Documentation & Architecture:** [README.md](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/README.md), [plan.md](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/plan.md), and [agent.md](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/agent.md) are aligned with the code, including documented design trade-offs, security rules, measured v1 vs. v2 evals, and Section 6 fixes/outcomes.
+- **AI Session Logs:** [ai-sessions/README.md](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/ai-sessions/README.md), [02-antigravity-build-session.md](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/ai-sessions/02-antigravity-build-session.md), and [03-antigravity-consistency-audit-session.md](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/ai-sessions/03-antigravity-consistency-audit-session.md) are in place.
+- **Container & CI:** [Dockerfile](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/Dockerfile) and [.github/workflows/ci.yml](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/.github/workflows/ci.yml) are configured.
+
+---
+
+### 3. Optional Polish (Non-Blocking)
+- Add screenshots / a demo GIF / your 2–3 minute demo video link to [README.md](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/README.md) and set GitHub repo description & topics on `Sid20235084/AiBuzz`.
+- If the `2026-12-09` conversation (`f7b0dc50-3789-434d-8414-5f2aa8b71f5d`) was also part of building this repo (e.g., creating `plan.md`/`agent.md` in `75469da`), export it from that conversation into `ai-sessions/` for complete history.
+
+Would you like me to stage, commit, and push these changes to `origin/main`?
+
+---
+
+## Turn 9 — User (2026-12-10T12:00:13Z)
+
+Must-Fix Blockers Before Submission do these
+
+_Assistant tool calls: `update_steps, update_focus, run_command`_
+
+_Assistant tool calls: `run_command`_
+
+_Assistant tool calls: `update_steps, update_focus, run_command`_
+
+_Assistant tool calls: `run_command`_
+
+_Assistant tool calls: `run_command`_
+
+_Assistant tool calls: `update_steps, update_focus, invoke_subagent`_
+
+### Assistant (2026-12-10T12:01:18Z)
+
+Committed (`ac20514`) and pushed all 13 files (including `ai-sessions/`, updated docs, Section 6 fixes, and 17/17 tests) to `origin/main` (`Sid20235084/AiBuzz`).
+
+I've launched the browser verifier to check [https://aibuzz.streamlit.app/](https://aibuzz.streamlit.app/) (including an end-to-end newsletter generation) and the GitHub Actions CI run for `ac20514` — I'll report back as soon as it finishes.
+
+---
+
+_Assistant tool calls: `update_steps`_
+
+### Assistant (2026-12-10T12:01:44Z)
+
+### 1. GitHub Commit & Push — Done
+- Committed **`ac20514`** (`Harden pipeline, align docs, add ai-sessions, and expand unit tests (17/17)`) across 13 files (including `ai-sessions/`, updated `plan.md`/`agent.md`/`README.md`, all 6 Section 6 fixes, and 17/17 unit tests; `.env` and `*.db` excluded).
+- Pushed to **`origin/main`** (`75469da..ac20514  main -> main` on `Sid20235084/AiBuzz`).
+
+### 2. Live App & CI Browser Verification — Blocked on Chrome Remote Debugging
+The browser verifier could not attach to Google Chrome because remote debugging is not active (`DevToolsActivePort` not found at `C:\Users\LENOVO\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`).
+
+You have two quick options to finish the final live check:
+- **Option A (Verify directly in ~1 minute):**
+  1. Open [https://github.com/Sid20235084/AiBuzz/actions](https://github.com/Sid20235084/AiBuzz/actions) and confirm `AIBUZZ CI` passes on `ac20514`.
+  2. Open [https://aibuzz.streamlit.app/](https://aibuzz.streamlit.app/) (once Streamlit Cloud finishes redeploying `main`), check the sidebar for `API Key Override (optional)`, and click **Generate Curated Newsletter** once to confirm end-to-end execution.
+- **Option B (Have me verify in Chrome):**
+  1. Open Google Chrome with your default profile, go to `chrome://inspect/#remote-debugging`, and enable remote debugging.
+  2. Reply here once enabled and I will resume the browser verification.
+
+---
+
+## Turn 10 — User (2026-12-10T12:05:03Z)
+
+update readme.md to provide overall view of this applicaation from the problem statement to soltion and how it helps my thoght process bnehing building this app was to keep people updated with fast moving ai field and research on the go
+
+_Assistant tool calls: `update_focus, read_file`_
+
+_Assistant tool calls: `edit_file`_
+
+_Assistant tool calls: `read_file`_
+
+### Assistant (2026-12-10T12:05:31Z)
+
+Updated **[README.md](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/README.md)** with a top-level narrative connecting the motivation, problem statement, solution, and portable use case:
+
+- **[Why AIBUZZ? (Problem & Motivation)](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/README.md#L10-L18):** Explains the goal behind building AIBUZZ—helping engineers, researchers, and builders stay updated with the fast-moving AI field and new research **on the go**—and why naive abstract-only, single-prompt summaries fall short (shallow coverage, inconsistent formatting, unverified metrics, no quality gate).
+- **[The Solution & How It Helps](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/README.md#L22-L30):** Walks through focused arXiv discovery, parallel `/html/` reading + SQLite caching, Pydantic-structured `NewsletterReport` briefings, the iterative Faithfulness + Critic loop, and portable `.md` / printable `.html` / `.json` exports + archive.
+- **[Security Section](file:///c:/Users/LENOVO/Desktop/OK%20tested/Multi-agent-research-system/README.md#L88):** Updated the data-delimiters bullet to mention both the active pipeline formatters and legacy `@tool` wrappers.
+
+Note: This `README.md` edit is currently uncommitted locally (after `ac20514`)—let me know if you want me to commit and push it to `origin/main` as well.
+
+---
+
+## Turn 11 — User (2026-12-10T12:06:16Z)
+
+yes
