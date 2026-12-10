@@ -3,16 +3,26 @@
 from __future__ import annotations
 
 import html
+import importlib
+import inspect
 import json
 import os
 import time
 
 import streamlit as st
 
+import pipeline as _pipeline_mod
 from agents import SUPPORTED_PROVIDERS, get_llm_config
 from pipeline import run_research_pipeline
 from schemas import NewsletterReport, render_newsletter_html
 from storage import list_newsletter_runs
+
+if "api_key" not in inspect.signature(run_research_pipeline).parameters:
+    # Refresh cached submodules if Streamlit hot-reloaded app.py in an older process
+    for _mod_name in ("schemas", "storage", "tools", "agents", "evals", "pipeline"):
+        _mod = importlib.import_module(_mod_name)
+        importlib.reload(_mod)
+    run_research_pipeline = _pipeline_mod.run_research_pipeline
 
 ARXIV_CATEGORIES = {
     "cs.AI": "cs.AI — Artificial Intelligence",
@@ -319,18 +329,20 @@ if run_btn:
                 status_box.write(f"**[{step.upper()}]** {detail}")
 
             try:
-                output = run_research_pipeline(
-                    topic=topic_label,
-                    categories=selected_categories,
-                    keyword=keyword,
-                    paper_count=paper_count,
-                    provider=selected_provider,
-                    score_threshold=score_threshold,
-                    max_iterations=max_iterations,
-                    use_cache=use_cache,
-                    api_key=custom_api_key or None,
-                    on_progress=on_progress,
-                )
+                pipeline_kwargs = {
+                    "topic": topic_label,
+                    "categories": selected_categories,
+                    "keyword": keyword,
+                    "paper_count": paper_count,
+                    "provider": selected_provider,
+                    "score_threshold": score_threshold,
+                    "max_iterations": max_iterations,
+                    "use_cache": use_cache,
+                    "on_progress": on_progress,
+                }
+                if custom_api_key.strip():
+                    pipeline_kwargs["api_key"] = custom_api_key.strip()
+                output = run_research_pipeline(**pipeline_kwargs)
                 st.session_state.last_output = output
                 status_box.update(label="Newsletter generated and evaluated!", state="complete", expanded=False)
             except Exception as exc:
